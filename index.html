@@ -1,0 +1,520 @@
+<!doctype html>
+<html lang="he">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#06291b">
+<title>מאמן בלאק ג'ק</title>
+<meta name="claude:search" content="A Hebrew blackjack basic-strategy trainer you play on your phone. Deal hands on a green felt table, choose hit, stand, double, split or surrender, and a coach explains the right move with dealer bust odds. A history tab logs every hand and decision with your recurring mistakes. Includes an adaptive strategy chart and a rules cheat sheet.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday, a game to practise before a trip
+   IDEA a real casino table: green felt, white cards, chips, the dealer's printed rule line
+   PICTURE the felt table itself with dealer and player hands, live
+   COLOUR felt green ground, chalk white ink, chip red and gold accent, chart colours red/yellow/blue/green
+   TYPE Rubik 800 + Rubik
+   LAYOUT phone: tabs, table, coach, buttons stacked in one screen; laptop: table left, coach right */
+:root{color-scheme:dark;--felt:#0d5a3a;--felt2:#0a4a30;--deep:#06291b;--ink:#f3f1e8;--mute:#b9cfc2;--gold:#f2c14e;--red:#d7263d;--card:#fffdf7;--cink:#151515;--line:rgba(255,255,255,.16);--ok:#5fe08a;--bad:#ff7b7b}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--deep);color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1180px;margin:0 auto;padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px));padding-block:14px 28px}
+header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+h1{font-size:clamp(26px,5vw,38px);line-height:1.05;letter-spacing:-.02em;margin:0;font-weight:800}
+.tabs{display:flex;gap:6px;background:rgba(255,255,255,.07);padding:4px;border-radius:999px}
+.tabs button{border:0;background:none;color:var(--mute);font:600 15px Rubik,sans-serif;padding:9px 14px;border-radius:999px;cursor:pointer;min-height:40px}
+.tabs button[aria-selected=true]{background:var(--gold);color:#1d1600}
+.game{display:grid;gap:14px}
+@media(min-width:900px){.game{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);align-items:start}}
+.table{position:relative;background:radial-gradient(120% 90% at 50% 0%,#14774d 0%,var(--felt) 45%,var(--felt2) 100%);border-radius:22px 22px 140px 140px/22px 22px 60px 60px;border:6px solid #3b2414;box-shadow:inset 0 0 0 2px #6b4426,inset 0 0 40px rgba(0,0,0,.35);padding:16px 14px 26px;min-height:420px;display:flex;flex-direction:column;gap:10px}
+.rule{text-align:center;color:var(--gold);font-size:13px;opacity:.9;border-block:1px solid rgba(242,193,78,.35);padding:4px 0;margin:2px 20px}
+.zone{display:flex;flex-direction:column;align-items:center;gap:6px}
+.lbl{font-size:14px;color:var(--mute)}
+.lbl b{color:var(--ink);font-size:18px}
+.cards{display:flex;justify-content:center;direction:ltr;min-height:96px}
+.c{width:64px;height:92px;border-radius:8px;background:var(--card);color:var(--cink);box-shadow:0 2px 0 rgba(0,0,0,.25),0 0 0 1px rgba(0,0,0,.12);position:relative;margin-left:-22px;display:flex;align-items:center;justify-content:center;font-size:30px}
+.c:first-child{margin-left:0}
+.c i{position:absolute;top:4px;left:6px;font:800 18px/1 Rubik,sans-serif;font-style:normal;text-align:center}
+.c i small{display:block;font-size:15px}
+.c.r{color:var(--red)}
+.c.back{background:repeating-linear-gradient(45deg,#a3172b 0 6px,#c4243b 6px 12px);box-shadow:inset 0 0 0 4px var(--card),0 2px 0 rgba(0,0,0,.25)}
+.c.new{animation:in .28s ease-out}
+@keyframes in{from{transform:translateY(-30px) rotate(-8deg);opacity:0}}
+@media(prefers-reduced-motion:reduce){.c.new{animation:none}}
+.hands{display:flex;flex-wrap:wrap;justify-content:center;gap:12px 18px}
+.hand{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 10px;border-radius:14px;border:2px solid transparent}
+.hand.on{border-color:var(--gold);background:rgba(242,193,78,.08)}
+.tag{font-size:13px;font-weight:600;padding:1px 9px;border-radius:999px;background:rgba(0,0,0,.3)}
+.tag.w{background:var(--ok);color:#06291b}.tag.l{background:var(--bad);color:#2a0505}
+.chipbet{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--mute)}
+.chip{width:26px;height:26px;border-radius:50%;background:var(--red);border:4px dashed #fff;display:inline-block}
+.bar{display:flex;justify-content:space-between;gap:10px;font-size:14px;color:var(--mute);flex-wrap:wrap}
+.bar b{color:var(--ink)}
+.acts{display:grid;grid-template-columns:repeat(auto-fit,minmax(88px,1fr));gap:8px}
+.btn{border:0;border-radius:14px;min-height:52px;font:800 17px Rubik,sans-serif;cursor:pointer;color:#111;padding:6px 8px;box-shadow:0 3px 0 rgba(0,0,0,.35)}
+.btn small{display:block;font:400 12px Rubik,sans-serif;opacity:.75}
+.btn:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.35)}
+.btn:disabled{opacity:.28;cursor:not-allowed;transform:none}
+.btn:focus-visible,.tabs button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.H{background:#ef4a3c}.S{background:#f5d635}.D{background:#3d7bff;color:#fff}.P{background:#41c95a}.R{background:#f4f4f4}.N{background:#e9e4d4}
+.btn.hint{outline:3px solid #fff;outline-offset:3px}
+.coach{background:#0b3f29;border:1px solid var(--line);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.coach h2{margin:0;font-size:20px}
+.recbig{font-size:30px;font-weight:800;line-height:1.1}
+.why{margin:0;color:var(--ink)}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5em,1fr));gap:8px}
+.num{background:rgba(255,255,255,.06);border-radius:12px;padding:8px 10px}
+.num b{display:block;font-size:24px;line-height:1.1;white-space:nowrap}
+.num span{font-size:13px;color:var(--mute)}
+.fb{border-radius:12px;padding:10px 12px;background:rgba(255,255,255,.06)}
+.fb.ok{border-right:5px solid var(--ok)}.fb.no{border-right:5px solid var(--bad)}
+.mode{display:flex;gap:6px;flex-wrap:wrap}
+.mode button{flex:1;border:1px solid var(--line);background:none;color:var(--ink);border-radius:10px;padding:8px;font:600 14px Rubik,sans-serif;cursor:pointer;min-height:40px}
+.mode button[aria-pressed=true]{background:var(--ink);color:#0b3f29}
+.betrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.bc{width:52px;height:52px;border-radius:50%;border:5px dashed #fff;font:800 15px Rubik,sans-serif;color:#fff;cursor:pointer}
+.bc[aria-pressed=true]{outline:3px solid var(--gold);outline-offset:2px}
+.panel{background:#0b3f29;border:1px solid var(--line);border-radius:18px;padding:16px}
+.set{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(15em,1fr))}
+.set label{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mute)}
+select{font:16px Rubik,sans-serif;padding:8px;border-radius:10px;border:1px solid var(--line);background:var(--deep);color:var(--ink)}
+.scroll{overflow-x:auto}
+table.ch{border-collapse:collapse;direction:ltr;font-weight:600;font-size:14px;width:100%;min-width:340px}
+.ch th,.ch td{text-align:center;padding:5px 2px;border:1px solid rgba(0,0,0,.25)}
+.ch th{color:var(--mute);font-weight:600;background:var(--deep);white-space:nowrap}
+.ch td{color:#111}
+.ch td.D,.ch td.Ds{color:#fff}
+.Ds{background:#7aa7ff}
+.legend{display:flex;flex-wrap:wrap;gap:8px 14px;font-size:14px;margin-top:10px}
+.legend span{display:inline-flex;gap:6px;align-items:center}
+.legend i{width:22px;height:18px;border-radius:4px;display:inline-block}
+.grid2{display:grid;gap:14px}
+@media(min-width:760px){.grid2{grid-template-columns:1fr 1fr}}
+h3{margin:0 0 6px;font-size:19px;color:var(--gold)}
+.panel p,.panel li{margin:0 0 6px}
+.panel ul{margin:0;padding-inline-start:20px}
+.small{font-size:13px;color:var(--mute)}
+.hctl{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:14px 0}
+.clr{border:1px solid var(--bad);background:none;color:var(--bad);border-radius:10px;padding:8px 12px;font:600 14px Rubik,sans-serif;min-height:40px;cursor:pointer}
+.hr{background:#0b3f29;border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px;display:flex;flex-direction:column;gap:4px}
+.hh{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.hh .tag{margin-inline-start:auto;direction:ltr;unicode-bidi:isolate}
+.num b{direction:ltr;unicode-bidi:isolate;text-align:right}
+.cs{direction:ltr;unicode-bidi:isolate;font-weight:600;white-space:nowrap}
+.dc{border-radius:10px;padding:6px 10px;background:rgba(255,255,255,.05)}
+.dc.ok{border-right:4px solid var(--ok)}.dc.no{border-right:4px solid var(--bad)}
+.dc summary{cursor:pointer}
+.dc p{margin:6px 0 2px;font-size:15px;color:var(--mute)}
+.tabs button{padding:9px 11px}
+@media(max-width:600px){.c{width:54px;height:78px;font-size:25px;margin-left:-20px}.cards{min-height:80px}.table{min-height:360px;padding:12px 8px 22px}.recbig{font-size:25px}}
+</style>
+</head>
+<body>
+
+<div class="wrap" dir="rtl">
+  <header>
+    <h1>מאמן בלאק ג'ק</h1>
+    <nav class="tabs" role="tablist">
+      <button role="tab" data-t="play" aria-selected="true">משחק</button>
+      <button role="tab" data-t="chart" aria-selected="false">טבלה</button>
+      <button role="tab" data-t="hist" aria-selected="false">היסטוריה</button>
+      <button role="tab" data-t="rules" aria-selected="false">חוקים וטיפים</button>
+    </nav>
+  </header>
+
+  <section id="v-play" class="game">
+    <div style="display:flex;flex-direction:column;gap:10px">
+      <div class="table" id="felt"></div>
+      <div class="acts" id="acts"></div>
+      <div class="bar" id="bar"></div>
+    </div>
+    <aside class="coach" id="coach"></aside>
+  </section>
+
+  <section id="v-chart" hidden>
+    <div class="panel">
+      <h3>הגדרות השולחן</h3>
+      <p class="small">כוונו לפי מה שכתוב על השולחן או לפי מה שהדילר אומר. המשחק והטבלה מתעדכנים יחד.</p>
+      <div class="set" id="settings"></div>
+      <button class="clr" data-preset style="margin-top:12px;border-color:var(--gold);color:var(--gold)">החזר להגדרות של City of Dreams</button>
+    </div>
+    <div class="panel" style="margin-top:14px">
+      <h3>הטבלה לשולחן שהגדרתם</h3>
+      <div class="scroll"><table class="ch" id="chart"></table></div>
+      <div class="legend">
+        <span><i class="H"></i>H קח קלף</span><span><i class="S"></i>S עמוד</span><span><i class="D"></i>D הכפל (אם אסור: קח)</span><span><i class="Ds"></i>Ds הכפל (אם אסור: עמוד)</span><span><i class="P"></i>P פצל</span><span><i class="R"></i>R וותר (Surrender)</span>
+      </div>
+    </div>
+    <div class="panel" style="margin-top:14px">
+      <h3>2 חבילות מול 6 חבילות: מה משתנה</h3>
+      <p class="small">הטבלה בתמונה ששלחתם היא של 2 חבילות, כשהדילר מושך על 17 רך. ההבדלים מול שולחן עם 4 עד 8 חבילות (באותם חוקים שהגדרתם):</p>
+      <ul id="diff"></ul>
+    </div>
+  </section>
+
+  <section id="v-rules" hidden>
+    <div class="grid2">
+      <div class="panel">
+        <h3>החוקים ב-City of Dreams, לימסול</h3>
+        <ul>
+          <li><b>הדילר עוצר על כל 17 (S17).</b> זה טוב לכם, והמשחק מוגדר כך.</li>
+          <li><b>יש ויתור (Surrender):</b> מחזירים את היד ומקבלים חצי מההימור. כפתור "וותר" מופיע במשחק, והמאמן מלמד מתי (בעיקר 15 ו-16 מול 10 או אס).</li>
+          <li><b>פיצול אסים:</b> פעם אחת בלבד, וכל אס מקבל קלף אחד.</li>
+          <li><b>חבילות:</b> 4, 6 או 8 לפי המדריך הרשמי. המשחק על 6. האסטרטגיה זהה בכולן.</li>
+          <li><b>עד 3 קופסאות</b> לשחקן בסיבוב, ועד 2 שחקנים על קופסה.</li>
+          <li><b>מינימום:</b> לרוב 25 אירו ליד בערבים ובסופי שבוע. שולחנות זולים יותר נפתחים לפעמים בצהריים באמצע השבוע.</li>
+          <li><b>אסור טלפון ליד השולחן.</b> מתרגלים לפני, לא בזמן המשחק.</li>
+          <li><b>הימורי צד</b> (Pair-fect Pairs, COD 21+): תשלומים מפתים כמו 200:1, אבל לבית יש בהם יתרון גדול בהרבה מהמשחק הרגיל. מדלגים.</li>
+        </ul>
+        <h3 style="margin-top:12px">לבדוק בשולחן</h3>
+        <ul>
+          <li>הדילר מקבל קלף שני מיד, או רק אחרי כל השחקנים? (המשחק מוגדר על אחרי.)</li>
+          <li>מותר להכפיל על כל 2 קלפים? ואחרי פיצול?</li>
+          <li>בלאק ג'ק משלם 3:2.</li>
+        </ul>
+      </div>
+      <div class="panel">
+        <h3>כניסה ולבוש</h3>
+        <ul>
+          <li>כניסה חינם מגיל 21. חובה דרכון בתוקף. בפעם הראשונה נרשמים ומקבלים כרטיס חבר.</li>
+          <li>07:00 עד 19:00: Smart Casual. אחרי 19:00: לבוש אלגנטי יותר.</li>
+          <li>לא נכנסים עם כפכפים, סנדלים פתוחים (גם בירקנשטוק וקרוקס), ג'ינס קרוע, או גופיות לגברים. השומרים מקפידים.</li>
+          <li>שכחתם נעליים? קניון My Mall במרחק כמה דקות נסיעה.</li>
+          <li>השולחנות מתמלאים מהר בערבים ובסופי שבוע. כדאי להגיע מוקדם.</li>
+        </ul>
+      </div>
+      <div class="panel">
+        <h3>החוקים בקצרה</h3>
+        <ul>
+          <li>2 עד 9 לפי המספר, 10/J/Q/K שווים 10, אס שווה 1 או 11.</li>
+          <li>יד "רכה" היא יד עם אס שנספר כ-11 (למשל A,6 = 17 רך). אי אפשר להישרף ממנה בקלף אחד.</li>
+          <li>מעל 21 נשרפים ומפסידים מיד, גם אם הדילר יישרף אחר כך.</li>
+          <li>הדילר מושך עד 17 בלי החלטות משלו.</li>
+          <li><b>הכפלה:</b> מוסיפים הימור שווה ומקבלים קלף אחד בלבד.</li>
+          <li><b>פיצול:</b> זוג הופך לשתי ידיים, כל אחת עם הימור. אסים מפוצלים מקבלים קלף אחד כל אחד.</li>
+          <li><b>ויתור:</b> מחזירים את היד ומקבלים חצי מההימור. לא בכל קזינו.</li>
+        </ul>
+      </div>
+      <div class="panel">
+        <h3>נימוסי שולחן וסימני ידיים</h3>
+        <ul>
+          <li>לבקש קלף: נקישה על הבד ליד הקלפים.</li>
+          <li>לעמוד: תנועת יד אופקית מעל הקלפים.</li>
+          <li>להכפיל או לפצל: מניחים צ'יפים ליד ההימור (לא עליו) ואומרים "Double" או "Split".</li>
+          <li>בשולחן עם shoe לא נוגעים בקלפים. לא נוגעים בצ'יפים אחרי שהחלוקה התחילה.</li>
+          <li>קונים צ'יפים: מניחים מזומן על הבד בין סיבובים, לא ביד של הדילר.</li>
+        </ul>
+      </div>
+      <div class="panel">
+        <h3>הסיכויים, בלי קסמים</h3>
+        <ul>
+          <li>עם אסטרטגיה בסיסית מושלמת, יתרון הבית הוא בערך 0.5%. לפי המדריך של הקזינו: 0.51% ב-4 חבילות, 0.54% ב-6.</li>
+          <li>משחק "לפי התחושה" מעלה את היתרון ל-2% עד 4%.</li>
+          <li><b>ביטוח:</b> אף פעם לא. הוא משלם 2:1 אבל לדילר יש 10 מתחת רק בכ-31% מהמקרים.</li>
+          <li><b>הימורי צד</b> (21+3, Perfect Pairs) מגיעים ליתרון בית של 3% עד 10% ויותר.</li>
+          <li>שיטות כמו מרטינגל (להכפיל אחרי הפסד) לא משנות את הסיכוי, רק מגדילות את הסיכון.</li>
+          <li>תקבעו מראש תקציב לערב וזמן סיום. זה בילוי, לא הכנסה.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="v-hist" hidden>
+    <div class="panel" id="hsum"></div>
+    <div class="hctl"><div class="mode" style="flex:1"><button data-f="0" id="f-all">כל הידיים</button><button data-f="1" id="f-bad">רק ידיים עם טעויות</button></div><button class="clr" data-clr id="clr">מחק היסטוריה</button></div>
+    <div id="hlist"></div>
+  </section>
+</div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const SUITS=['♠','♥','♦','♣'],RANKS=['A','2','3','4','5','6','7','8','9','10','J','Q','K'];
+const val=r=>r==='A'?11:(['10','J','Q','K'].includes(r)?10:+r);
+const U=u=>u===11?'A':String(u);
+const BUST={2:35,3:37,4:40,5:42,6:42,7:26,8:24,9:23,10:21,11:17};
+const NAME={H:'קח קלף',S:'עמוד',D:'הכפל',P:'פצל',R:'וותר',I:'ביטוח',N:'בלי ביטוח'};
+const DEF={decks:6,h17:false,enhc:true,das:true,surr:true,d911:false,mode:'coach',rv:2,drill:false};
+let O={...DEF},chips=1000,bet=25,stats={dec:0,good:0,rounds:0},mist=[],hist=[],roundDec=[],onlyBad=false,clr=0;
+let shoe=[],shoeN=0,phase='bet',hands=[],cur=0,dealer=[],hide=true,ins=0,fb=null,msg='בחרו הימור ולחצו "חלק".',fresh=new Set();
+try{const sv=JSON.parse(localStorage.getItem('bj')||'null');if(sv){O={...DEF,...sv.O};chips=sv.chips??1000;stats=sv.stats||stats;hist=sv.hist||[];if(!sv.O||!sv.O.rv){O.h17=false;O.surr=true;O.rv=2}}}catch(e){}
+function save(){try{localStorage.setItem('bj',JSON.stringify({O,chips,stats,hist}))}catch(e){}}
+
+function newShoe(){shoe=[];for(let d=0;d<O.decks;d++)for(const s of SUITS)for(const r of RANKS)shoe.push({r,s});
+  for(let i=shoe.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[shoe[i],shoe[j]]=[shoe[j],shoe[i]]}shoeN=shoe.length}
+function draw(){if(!shoe.length)newShoe();const c=shoe.pop();c.id=Math.random();fresh.add(c.id);return c}
+function tot(cs){let t=0,a=0;for(const c of cs){t+=val(c.r);if(c.r==='A')a++}while(t>21&&a){t-=10;a--}return{t,soft:a>0}}
+const isBJ=cs=>cs.length===2&&tot(cs).t===21;
+
+/* strategy: raw chart code for cards vs upcard u (2..11) */
+function base(cs,u,o,pairOk){
+  const {t,soft}=tot(cs),two=o.two,h17=o.h17,en=o.enhc;
+  if(pairOk&&cs.length===2&&val(cs[0].r)===val(cs[1].r)){
+    const v=val(cs[0].r);
+    if(v===11)return en&&u===11?'H':'P';
+    if(v===10)return 'S';
+    if(v===9)return [7,10,11].includes(u)?'S':'P';
+    if(v===8){if(en&&u>=10)return 'H';return u===11&&h17?'Rp':'P'}
+    if(v===7)return u<=7?'P':(two&&u===8?'Ph':'H');
+    if(v===6)return two?(u<=6?'P':u===7?'Ph':'H'):(u===2?'Ph':u<=6?'P':'H');
+    if(v===4)return u===5||u===6?'Ph':'H';
+    if(v===2||v===3)return u<=3?'Ph':u<=7?'P':'H';
+  }
+  if(soft&&t>=13){
+    if(t>=20)return 'S';
+    if(t===19)return u===6&&h17?'Ds':'S';
+    if(t===18)return u<=6?(u===2&&!h17?'S':'Ds'):(u<=8?'S':'H');
+    if(t===17)return u>=3&&u<=6?'Dh':'H';
+    if(t>=15)return u>=4&&u<=6?'Dh':'H';
+    if(t===14)return u>=(two?4:5)&&u<=6?'Dh':'H';
+    return u>=5&&u<=6?'Dh':'H';
+  }
+  if(soft)return 'H';
+  if(t<=8)return 'H';
+  if(t===9)return u>=(two?2:3)&&u<=6?'Dh':'H';
+  if(t===10)return u<=9?'Dh':'H';
+  if(t===11){if(en)return u>=10?'H':'Dh';return u===11&&!h17&&!two?'H':'Dh'}
+  if(t===12)return u>=4&&u<=6?'S':'H';
+  if(t<=14)return u<=6?'S':'H';
+  if(t===15){if(u<=6)return 'S';if(u===10)return 'Rh';if(u===11)return h17?'Rh':'H';return 'H'}
+  if(t===16){if(u<=6)return 'S';if(u>=10||(u===9&&!two))return 'Rh';return 'H'}
+  if(t===17)return u===11&&h17?'Rs':'S';
+  return 'S';
+}
+function resolve(cs,u,ctx,o){
+  let c=base(cs,u,o,ctx.canP);
+  const np=()=>resolve(cs,u,{...ctx,canP:false},o);
+  if(c==='P')return ctx.canP?'P':np();
+  if(c==='Ph')return ctx.canP&&o.das?'P':np();
+  if(c==='Rp')return ctx.canR?'R':(ctx.canP?'P':np());
+  if(c==='Rh')return ctx.canR?'R':'H';
+  if(c==='Rs')return ctx.canR?'R':'S';
+  if(c==='Dh')return ctx.canD?'D':'H';
+  if(c==='Ds')return ctx.canD?'D':'S';
+  return c;
+}
+const opts=()=>({two:O.decks===2,h17:O.h17,enhc:O.enhc,das:O.das});
+const upv=()=>val(dealer[0].r);
+function ctxOf(h){const cs=h.cards,t=tot(cs).t,two=cs.length===2,money=chips>=h.base;
+  return{canD:two&&money&&(!h.split||O.das)&&(!O.d911||(t>=9&&t<=11)),
+    canP:two&&money&&val(cs[0].r)===val(cs[1].r)&&hands.length<4&&!h.aces,
+    canR:O.surr&&two&&hands.length===1}}
+function bustIfHit(cs){const {t,soft}=tot(cs);if(soft)return 0;const need=21-t;if(!shoe.length)return 0;
+  return Math.round(100*shoe.filter(c=>(c.r==='A'?1:val(c.r))>need).length/shoe.length)}
+
+function why(h,a,u){
+  const cs=h.cards,{t,soft}=tot(cs),db=BUST[u],pb=bustIfHit(cs),pair=cs.length===2&&val(cs[0].r)===val(cs[1].r),pv=pair?val(cs[0].r):0;
+  const enNote=O.enhc&&((t===11&&u>=10&&a==='H')||(pv===8&&u>=10&&a==='H')||(pv===11&&u===11&&a==='H'))?' כאן אין קלף נסתר: אם לדילר יש בלאק ג\'ק תפסידו גם את הכסף הנוסף, אז לא מכניסים עוד כסף.':'';
+  if(enNote)return 'בדרך כלל עושים כאן משהו אחר.'+enNote;
+  if(a==='P'){
+    if(pv===11)return 'תמיד מפצלים אסים: שתי ידיים שמתחילות מ-11 במקום יד אחת של 12 רך.';
+    if(pv===8)return '16 היא היד הגרועה ביותר. שתי ידיים שמתחילות מ-8 שוות הרבה יותר.';
+    if(pv===9)return '18 מול '+U(u)+' לא מספיק בטוח, ושתי ידיים של 9 מרוויחות יותר.';
+    return 'הדילר עם '+U(u)+' חלש (נשרף בכ-'+db+'%). פיצול מכניס יותר כסף כשהסיכוי לטובתכם.';
+  }
+  if(a==='R')return t+' מול '+U(u)+' מפסיד ביותר מחצי מהמקרים. ויתור מחזיר מיד חצי מההימור, וזה פחות הפסד בממוצע.';
+  if(a==='D'){
+    if(soft)return 'יד רכה לא נשרפת בקלף אחד, והדילר עם '+U(u)+' נשרף בכ-'+db+'%. זה הרגע להכניס עוד כסף.';
+    if(t===11)return '11: כל קלף של 10 (כמעט שליש מהחבילה) נותן 21. מכפילים.';
+    return t+': יש סיכוי טוב לקבל קלף של 10, והדילר עם '+U(u)+' לא חזק. מכפילים.';
+  }
+  if(a==='S'){
+    if(pv===10)return '20 היא יד מצוינת. לא מפצלים עשרות.';
+    if(pv===9)return 'מול '+U(u)+' ה-18 שלכם כבר מספיק. עומדים.';
+    if(soft)return t+' רך היא יד טובה. '+(t===18?'מול '+U(u)+' אתם בשוויון או מובילים.':'עומדים.');
+    if(t>=17)return t+' זו נקודת העצירה. אם תיקחו, תישרפו בכ-'+pb+'%.';
+    return 'הדילר מראה '+U(u)+' ונשרף בכ-'+db+'%. אם תיקחו, תישרפו בכ-'+pb+'%. תנו לו להישרף.';
+  }
+  if(soft)return 'יד רכה לא נשרפת בקלף אחד. מושכים ומשפרים.';
+  if(t<=11)return 'אין סיכון להישרף ב-'+t+'. תמיד לוקחים קלף.';
+  if(t===12&&u<=3)return '12 מול '+U(u)+': הדילר לא חלש מספיק, ורק קלף של 10 שורף אתכם ('+pb+'%).';
+  return 'הדילר עם '+U(u)+' מגיע ל-17 ומעלה ברוב המקרים (נשרף רק בכ-'+db+'%). עם '+t+' שעומד אתם מפסידים, אז לוקחים למרות סיכון שריפה של '+pb+'%.';
+}
+
+function wrongWhy(a,h,u){const {t,soft}=tot(h.cards),s=(soft?t+' רך':t)+' מול '+U(u);
+  if(a==='D')return 'למה לא להכפיל? אחרי הכפלה מקבלים קלף אחד בלבד. עם '+s+' קלף אחד בדרך כלל משאיר יד חלשה, ואז אי אפשר למשוך עוד. מכפילים בעיקר על 9 עד 11, או על יד רכה מול דילר חלש (4 עד 6).';
+  if(a==='S')return 'למה לא לעמוד? עם '+s+' עמידה מפסידה יותר בטווח הארוך מאשר לקחת קלף.';
+  if(a==='H')return 'למה לא לקחת? כאן המהלך המומלץ מרוויח יותר בממוצע.';
+  if(a==='P')return 'פיצול כאן מכניס עוד כסף כשהסיכוי לא לטובתכם.';
+  if(a==='R')return 'ויתור כדאי רק בידיים הכי גרועות (15 או 16 מול 10 או אס).';
+  return ''}
+function grade(chosen,best,text,sit){stats.dec++;const ok=chosen===best;if(ok)stats.good++;else{mist.unshift(sit+': '+NAME[chosen]+' במקום '+NAME[best]);mist=mist.slice(0,5)}
+  fb={ok,chosen,best,text};roundDec.push({s:sit,c:chosen,b:best,ok,t:text})}
+function sitOf(h){const {t,soft}=tot(h.cards);const cs=h.cards;const pair=cs.length===2&&val(cs[0].r)===val(cs[1].r);
+  return (pair?cs[0].r+','+cs[1].r:(soft?t+' רך':t))+' מול '+U(upv())}
+
+function deal(){
+  if(phase!=='bet'||chips<bet)return;
+  if(!shoe.length||shoe.length<shoeN*.25){newShoe();msg='ערבוב חדש: '+O.decks+' חבילות.'}else msg='';
+  fresh=new Set();chips-=bet;stats.rounds++;ins=0;fb=null;roundDec=[];
+  if(O.drill){const [pr,ur]=pickDrill();hands=[{cards:[take(pr[0]),take(pr[1])],bet,base:bet,done:false}];dealer=[take(ur)]}
+  else{hands=[{cards:[draw()],bet,base:bet,done:false}];dealer=[draw()];hands[0].cards.push(draw())}
+  if(!O.enhc)dealer.push(draw());hide=true;cur=0;
+  if(upv()===11){phase='ins';render();return}
+  afterIns();
+}
+function afterIns(){
+  const u=upv();
+  if(!O.enhc&&(u>=10)&&isBJ(dealer)){hide=false;msg='לדילר יש בלאק ג\'ק.';return finish()}
+  if(isBJ(hands[0].cards)){hands[0].done=true;return dealerTurn()}
+  phase='play';render();
+}
+function insurance(take){
+  grade(take?'I':'N','N','ביטוח משלם 2:1 רק אם לדילר יש 10 (כ-31%). בממוצע מפסידים כ-7% עליו, גם כשיש לכם בלאק ג\'ק.','ביטוח');
+  if(take&&chips>=bet/2){ins=bet/2;chips-=ins}
+  afterIns();
+}
+function act(a){
+  if(phase!=='play')return;const h=hands[cur],ctx=ctxOf(h);
+  if(a==='D'&&!ctx.canD||a==='P'&&!ctx.canP||a==='R'&&!ctx.canR)return;
+  const best=resolve(h.cards,upv(),ctx,opts());
+  grade(a,best,why(h,best,upv())+(a!==best?' '+wrongWhy(a,h,upv()):''),sitOf(h));
+  fresh=new Set();
+  if(a==='H'){h.cards.push(draw());const t=tot(h.cards).t;if(t>=21)h.done=true}
+  else if(a==='S')h.done=true;
+  else if(a==='D'){chips-=h.base;h.bet+=h.base;h.cards.push(draw());h.done=true;h.dbl=true}
+  else if(a==='R'){h.surr=true;h.done=true}
+  else if(a==='P'){chips-=h.base;const aces=h.cards[0].r==='A';const n={cards:[h.cards.pop()],bet:h.base,base:h.base,split:true,aces,done:false};
+    h.split=true;h.aces=aces;h.cards.push(draw());n.cards.push(draw());hands.splice(cur+1,0,n);
+    if(aces){h.done=true;n.done=true}else if(tot(h.cards).t===21)h.done=true}
+  next();
+}
+function next(){while(cur<hands.length&&hands[cur].done){cur++;if(cur<hands.length&&!hands[cur].done&&tot(hands[cur].cards).t===21)hands[cur].done=true}
+  if(cur>=hands.length)return dealerTurn();render()}
+function take(r){const i=shoe.findIndex(c=>c.r===r);const c=i>=0?shoe.splice(i,1)[0]:{r,s:SUITS[Math.random()*4|0]};c.id=Math.random();fresh.add(c.id);return c}
+const ten=()=>['10','J','Q','K'][Math.random()*4|0];
+const upR=u=>u===11?'A':u===10?ten():String(u);
+function drillPool(){const P=[],R=a=>a===10?ten():String(a);
+  for(let u=2;u<=11;u++){
+    for(let t=9;t<=16;t++){const opts=[];for(let a=2;a<=10;a++){const b=t-a;if(b>=2&&b<=10&&a<b)opts.push([a,b])}if(opts.length)P.push({k:'h'+t,u,mk:()=>{const [a,b]=opts[Math.random()*opts.length|0];return [R(a),R(b)]},s:t+' \u05de\u05d5\u05dc '+U(u)})}
+    for(let x=2;x<=8;x++)P.push({k:'s'+x,u,mk:()=>['A',String(x)],s:(11+x)+' \u05e8\u05da \u05de\u05d5\u05dc '+U(u)});
+    for(const x of ['2','3','4','6','7','8','9','A'])P.push({k:'p'+x,u,mk:()=>[x,x],s:x+','+x+' \u05de\u05d5\u05dc '+U(u)});
+  }return P}
+function pickDrill(){const P=drillPool(),bad={};
+  for(const r of hist)for(const x of r.dec)if(!x.ok)bad[x.s]=(bad[x.s]||0)+1;
+  const w=P.map(p=>1+4*(bad[p.s]||0));let z=Math.random()*w.reduce((a,b)=>a+b,0),i=0;
+  while(z>w[i]){z-=w[i];i++}const p=P[Math.min(i,P.length-1)];return [p.mk(),upR(p.u)]}
+function dealerTurn(){
+  hide=false;if(dealer.length<2)dealer.push(draw());
+  const live=hands.some(h=>!h.surr&&tot(h.cards).t<=21&&!(isBJ(h.cards)&&!h.split));
+  if(live&&!isBJ(dealer))while(true){const {t,soft}=tot(dealer);if(t<17||(t===17&&soft&&O.h17))dealer.push(draw());else break}
+  finish();
+}
+function finish(){
+  hide=false;phase='bet';const d=tot(dealer).t,dbj=isBJ(dealer);let net=0;
+  if(ins){if(dbj){chips+=ins*3;net+=ins*2}else net-=ins}
+  for(const h of hands){const p=tot(h.cards).t,pbj=isBJ(h.cards)&&!h.split;let r,back=0;
+    if(h.surr&&!dbj){back=h.bet/2;r=['וויתור','l']}
+    else if(p>21){r=['נשרף','l']}
+    else if(dbj){if(pbj){back=h.bet;r=['תיקו','']}else if(O.enhc){r=['הפסד','l']}else{back=h.bet;r=['הדילר ב\'ג\'','l'];back=0}}
+    else if(pbj){back=h.bet*2.5;r=['בלאק ג\'ק!','w']}
+    else if(d>21||p>d){back=h.bet*2;r=['ניצחון','w']}
+    else if(p===d){back=h.bet;r=['תיקו','']}
+    else r=['הפסד','l'];
+    chips+=back;net+=back-h.bet;h.res=r}
+  msg=(net>0?'הרווחתם '+net:net<0?'הפסדתם '+(-net):'יצאתם באפס')+'. הדילר: '+(dbj?'בלאק ג\'ק':d>21?'נשרף ('+d+')':d)+'.';
+  const cstr=cs=>cs.map(c=>c.r+c.s).join(' ');
+  hist.unshift({n:stats.rounds,at:new Date().toLocaleString('he-IL',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'}),d:cstr(dealer),dt:dbj?'בלאק ג\'ק':d>21?d+' נשרף':String(d),h:hands.map(h=>({c:cstr(h.cards),t:tot(h.cards).t,bet:h.bet,r:h.res[0],w:h.res[1]})),dec:roundDec,net});
+  hist=hist.slice(0,300);
+  if(net>0&&roundDec.some(x=>!x.ok))msg+=' זכיתם הפעם, אבל לא כל ההחלטות היו נכונות. ניצחון בודד לא אומר שההחלטה הייתה נכונה.';else
+  if(net>0&&fb&&!fb.ok)msg+=' זכיתם הפעם, אבל המהלך שבחרתם מפסיד יותר בטווח הארוך. ניצחון בודד לא אומר שההחלטה הייתה נכונה.';
+  if(chips<5){chips=1000;msg+=' נגמרו הצ\'יפים, קיבלתם 1000 חדשים.'}
+  save();render();
+}
+
+function cardHTML(c,back){if(back)return '<div class="c back"></div>';const red=c.s==='♥'||c.s==='♦';
+  return '<div class="c'+(red?' r':'')+(fresh.has(c.id)?' new':'')+'"><i>'+c.r+'<small>'+c.s+'</small></i>'+c.s+'</div>'}
+function render(){
+  const dt=hide?val(dealer[0]?.r||'0'):tot(dealer).t;
+  let dc=dealer.map((c,i)=>cardHTML(c,hide&&i===1)).join('');if(hide&&dealer.length===1&&phase!=='bet')dc+='';
+  $('#felt').innerHTML=
+    '<div class="zone"><div class="lbl">דילר '+(dealer.length?'<b>'+(hide?U(upv()):dt)+'</b>':'')+'</div><div class="cards">'+dc+'</div></div>'+
+    '<div class="rule">'+(O.h17?'הדילר מושך על 17 רך':'הדילר עומד על כל 17')+' · בלאק ג\'ק משלם 3:2 · '+O.decks+' חבילות</div>'+
+    '<div class="hands">'+(hands.length?hands.map((h,i)=>{const {t,soft}=tot(h.cards);
+      return '<div class="hand'+(phase==='play'&&i===cur&&hands.length>1?' on':'')+'"><div class="cards">'+h.cards.map(c=>cardHTML(c)).join('')+'</div>'+
+      '<div class="lbl"><b>'+(soft&&t<21?t-10+'/'+t:t)+'</b></div><div class="chipbet"><span class="chip"></span>'+h.bet+(h.res?' <span class="tag '+h.res[1]+'">'+h.res[0]+'</span>':'')+'</div></div>'}).join('')
+      :'<div class="lbl" style="padding:30px 0">הקלפים שלכם יופיעו כאן</div>')+'</div>';
+  // actions
+  let A='';
+  if(phase==='play'){const h=hands[cur],ctx=ctxOf(h),best=resolve(h.cards,upv(),ctx,opts()),hint=O.mode==='coach';
+    const b=(k,en,sub)=>'<button class="btn '+k+(hint&&k===best?' hint':'')+'" data-a="'+k+'"'+(en?'':' disabled')+'>'+NAME[k]+'<small>'+sub+'</small></button>';
+    A=b('H',1,'Hit')+b('S',1,'Stand')+b('D',ctx.canD,'Double')+b('P',ctx.canP,'Split')+(O.surr?b('R',ctx.canR,'Surrender'):'');}
+  else if(phase==='ins')A='<button class="btn N'+(O.mode==='coach'?' hint':'')+'" data-i="0">בלי ביטוח<small>No</small></button><button class="btn R" data-i="1">קח ביטוח<small>Insurance</small></button>';
+  else A='<div class="betrow">'+[10,25,50,100].map((v,i)=>'<button class="bc" style="background:'+['#2f6fd6','#1f9d55','#d7263d','#222'][i]+'" data-b="'+v+'" aria-pressed="'+(bet===v)+'">'+v+'</button>').join('')+'</div><button class="btn S" data-deal style="grid-column:span 2">חלק<small>Deal</small></button>';
+  $('#acts').innerHTML=A;
+  const acc=stats.dec?Math.round(100*stats.good/stats.dec):0;
+  $('#bar').innerHTML='<span>צ\'יפים <b>'+chips+'</b></span><span>החלטות נכונות <b>'+acc+'%</b> ('+stats.good+'/'+stats.dec+')</span><span>קלפים בשו <b>'+shoe.length+'</b></span>';
+  renderCoach(acc);
+}
+function renderCoach(acc){
+  let H='<div class="mode"><button data-drill aria-pressed="'+!!O.drill+'">\u05ea\u05e8\u05d2\u05d5\u05dc \u05d9\u05d3\u05d9\u05d9\u05dd \u05e7\u05e9\u05d5\u05ea: '+(O.drill?'\u05e4\u05e2\u05d9\u05dc':'\u05db\u05d1\u05d5\u05d9')+'</button></div>'+(O.drill?'<p class="small" style="margin:0">\u05de\u05d7\u05dc\u05e7 \u05e8\u05e7 \u05d9\u05d3\u05d9\u05d9\u05dd \u05e9\u05d3\u05d5\u05e8\u05e9\u05d5\u05ea \u05d4\u05d7\u05dc\u05d8\u05d4: 9 \u05e2\u05d3 16, \u05d9\u05d3\u05d9\u05d9\u05dd \u05e8\u05db\u05d5\u05ea \u05d5\u05d6\u05d5\u05d2\u05d5\u05ea. \u05d9\u05d3\u05d9\u05d9\u05dd \u05e9\u05d8\u05e2\u05d9\u05ea\u05dd \u05d1\u05d4\u05df \u05d7\u05d5\u05d6\u05e8\u05d5\u05ea \u05d9\u05d5\u05ea\u05e8.</p>':'')+'<div class="mode"><button data-m="coach" aria-pressed="'+(O.mode==='coach')+'">מאמן: מראה מה לעשות</button><button data-m="test" aria-pressed="'+(O.mode==='test')+'">מבחן: בודק אחרי</button></div>';
+  if(fb)H+='<div class="fb '+(fb.ok?'ok':'no')+'"><b>'+(fb.ok?'✓ נכון: '+NAME[fb.chosen]:'✗ הטבלה אומרת: '+NAME[fb.best])+'</b><br>'+fb.text+'</div>';
+  if(phase==='play'){const h=hands[cur],u=upv(),ctx=ctxOf(h),best=resolve(h.cards,u,ctx,opts()),{t,soft}=tot(h.cards);
+    H+='<h2>'+(hands.length>1?'יד '+(cur+1)+': ':'')+sitOf(h)+'</h2>';
+    if(O.mode==='coach')H+='<div class="recbig">'+NAME[best]+'</div><p class="why">'+why(h,best,u)+'</p>';
+    else H+='<p class="why">מה הייתם עושים? ההסבר יופיע אחרי שתבחרו.</p>';
+    H+='<div class="nums"><div class="num"><b>'+BUST[u]+'%</b><span>הדילר עם '+U(u)+' נשרף (בערך)</span></div><div class="num"><b>'+(soft?'0':bustIfHit(h.cards))+'%</b><span>שתישרפו אם תיקחו קלף</span></div></div>';}
+  else if(phase==='ins')H+='<h2>לדילר יש אס</h2>'+(O.mode==='coach'?'<div class="recbig">בלי ביטוח</div>':'')+'<p class="why">הדילר יציע "Insurance". זה הימור צד על כך שיש לו 10 מתחת.</p>';
+  else{H+='<h2>'+(msg||'מוכנים לסיבוב הבא')+'</h2>';
+    if(mist.length)H+='<div><b>טעויות אחרונות</b><ul style="margin:4px 0 0;padding-inline-start:20px">'+mist.map(m=>'<li>'+m+'</li>').join('')+'</ul></div>';
+    H+='<p class="small">טיפ: '+TIPS[stats.rounds%TIPS.length]+'</p>';}
+  $('#coach').innerHTML=H;
+}
+const TIPS=['12 עד 16 מול 2 עד 6: עומדים (חוץ מ-12 מול 2 ו-3). מול 7 ומעלה: לוקחים.','תמיד מפצלים אסים ו-8. אף פעם לא מפצלים 10 ו-5.','11 כמעט תמיד מכפילים. 10 מכפילים מול 2 עד 9.','A,7 (18 רך) מול 9, 10 או אס: לוקחים קלף. זו הטעות הנפוצה ביותר.','לא לוקחים ביטוח, גם לא "even money".','הדילר עם 4, 5 או 6 הכי חלש. שם מכפילים ומפצלים יותר.'];
+
+function renderHist(){
+  const all=hist.flatMap(r=>r.dec),bad=all.filter(x=>!x.ok),net=hist.reduce((a,r)=>a+r.net,0);
+  const grp={};for(const x of bad){const k=x.s+': '+NAME[x.c]+' במקום '+NAME[x.b];grp[k]=(grp[k]||0)+1}
+  const top=Object.entries(grp).sort((a,b)=>b[1]-a[1]).slice(0,5);
+  $('#hsum').innerHTML='<h3>סיכום</h3><div class="nums"><div class="num"><b>'+hist.length+'</b><span>ידיים שמורות</span></div><div class="num"><b>'+(all.length?Math.round(100*(all.length-bad.length)/all.length):0)+'%</b><span>החלטות נכונות ('+(all.length-bad.length)+'/'+all.length+')</span></div><div class="num"><b>'+(net>0?'+':'')+net+'</b><span>רווח או הפסד בצ\'יפים</span></div></div>'+
+    (top.length?'<p style="margin:12px 0 4px"><b>הטעויות שחוזרות אצלכם</b></p><ul>'+top.map(([k,n])=>'<li>'+k+(n>1?' <span class="small">('+n+' פעמים)</span>':'')+'</li>').join('')+'</ul>':'');
+  $('#f-all').setAttribute('aria-pressed',!onlyBad);$('#f-bad').setAttribute('aria-pressed',onlyBad);$('#clr').textContent=clr?'בטוח? לחצו שוב':'מחק היסטוריה';
+  const rows=onlyBad?hist.filter(r=>r.dec.some(x=>!x.ok)):hist;
+  $('#hlist').innerHTML=rows.length?rows.map(r=>'<div class="hr"><div class="hh"><b>סיבוב '+r.n+'</b><span class="small">'+(r.at||'')+'</span><span class="tag '+(r.net>0?'w':r.net<0?'l':'')+'">'+(r.net>0?'+':'')+r.net+'</span></div>'+
+    '<div class="hl">דילר: <span class="cs">'+r.d+'</span> = '+r.dt+'</div>'+
+    r.h.map((h,i)=>'<div class="hl">'+(r.h.length>1?'יד '+(i+1):'אתם')+': <span class="cs">'+h.c+'</span> = '+h.t+' · '+h.r+' · הימור '+h.bet+'</div>').join('')+
+    (r.dec.length?r.dec.map(x=>'<details class="dc '+(x.ok?'ok':'no')+'"><summary>'+(x.ok?'✓ ':'✗ ')+x.s+': '+NAME[x.c]+(x.ok?'':' <span class="small">(נכון: '+NAME[x.b]+')</span>')+'</summary><p>'+x.t+'</p></details>').join(''):'<div class="small">בלי החלטות (בלאק ג\'ק או יד שהסתיימה מיד)</div>')+'</div>').join('')
+    :'<div class="panel small">'+(onlyBad?'אין ידיים עם טעויות. יפה!':'עוד לא שיחקתם. ידיים יופיעו כאן אחרי כל סיבוב.')+'</div>';
+}
+/* chart */
+const ROWS=[['5-8',['5','3']],['9',['5','4']],['10',['6','4']],['11',['6','5']],['12',['10','2']],['13',['10','3']],['14',['10','4']],['15',['10','5']],['16',['10','6']],['17',['10','7']],['18+',['10','8']],
+ ['A,2',['A','2']],['A,3',['A','3']],['A,4',['A','4']],['A,5',['A','5']],['A,6',['A','6']],['A,7',['A','7']],['A,8',['A','8']],['A,9',['A','9']],
+ ['2,2',['2','2']],['3,3',['3','3']],['4,4',['4','4']],['5,5',['5','5']],['6,6',['6','6']],['7,7',['7','7']],['8,8',['8','8']],['9,9',['9','9']],['10,10',['10','10']],['A,A',['A','A']]];
+const UPS=[2,3,4,5,6,7,8,9,10,11];
+function cellCode(cs,u,o){const t=tot(cs).t;const ctx={canD:!O.d911||(t>=9&&t<=11),canP:true,canR:O.surr};
+  const raw=base(cs,u,o,true);let c=resolve(cs,u,ctx,o);if(c==='D'&&(raw==='Ds'))c='Ds';return c}
+function renderChart(){
+  const o=opts(),cs=r=>r.map(x=>({r:x,s:'♠'}));
+  $('#chart').innerHTML='<tr><th>יד \\ דילר</th>'+UPS.map(u=>'<th>'+U(u)+'</th>').join('')+'</tr>'+
+    ROWS.map(([l,r])=>'<tr><th>'+l+'</th>'+UPS.map(u=>{const c=cellCode(cs(r),u,o);return '<td class="'+c+'">'+c+'</td>'}).join('')+'</tr>').join('');
+  const o2={...o,two:true},om={...o,two:false},d=[];
+  for(const [l,r] of ROWS)for(const u of UPS){const a=cellCode(cs(r),u,o2),b=cellCode(cs(r),u,om);if(a!==b)d.push('<li>'+l+' מול '+U(u)+': ב-2 חבילות '+a+', ב-6 חבילות <b>'+b+'</b></li>')}
+  $('#diff').innerHTML=d.join('')||'<li>עם ההגדרות הנוכחיות אין הבדל.</li>';
+}
+const SET=[['decks','מספר חבילות',[[2,'2'],[4,'4'],[6,'6'],[8,'8']]],['h17','דילר על 17 רך',[[false,'עומד (S17)'],[true,'מושך (H17)']]],['enhc','הקלף השני של הדילר',[[true,'אחרי כל השחקנים (אירופאי)'],[false,'מיד, ובודק בלאק ג\'ק']]],
+ ['das','הכפלה אחרי פיצול',[[true,'מותר'],[false,'אסור']]],['d911','על מה מותר להכפיל',[[false,'כל 2 קלפים'],[true,'רק 9, 10, 11']]],['surr','ויתור (Surrender)',[[false,'אין'],[true,'יש']]]];
+function renderSettings(){$('#settings').innerHTML=SET.map(([k,l,ops])=>'<label>'+l+'<select id="s-'+k+'" data-k="'+k+'">'+ops.map(([v,t])=>'<option value="'+v+'"'+(O[k]===v?' selected':'')+'>'+t+'</option>').join('')+'</select></label>').join('')}
+
+document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
+  if(t.dataset.t){document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b===t));['play','chart','hist','rules'].forEach(v=>$('#v-'+v).hidden=v!==t.dataset.t);if(t.dataset.t==='chart'){renderSettings();renderChart()}if(t.dataset.t==='hist'){clr=0;renderHist()}return}
+  if(t.dataset.f){onlyBad=t.dataset.f==='1';clr=0;return renderHist()}
+  if('clr' in t.dataset){if(clr){hist=[];clr=0;save()}else clr=1;return renderHist()}
+  if(t.dataset.a)return act(t.dataset.a);
+  if(t.dataset.i)return insurance(t.dataset.i==='1');
+  if(t.dataset.b){bet=+t.dataset.b;return render()}
+  if('deal' in t.dataset)return deal();
+  if('preset' in t.dataset){O={...O,h17:false,surr:true,das:true,d911:false};save();renderSettings();renderChart();if(phase==='bet')render();return}
+  if('drill' in t.dataset){O.drill=!O.drill;save();return render()}
+  if(t.dataset.m){O.mode=t.dataset.m;save();render()}});
+document.addEventListener('change',e=>{const k=e.target.dataset.k;if(!k)return;const v=e.target.value;O[k]=k==='decks'?+v:v==='true';
+  if(k==='decks'){shoe=[]}save();renderChart();if(phase==='bet')render()});
+document.addEventListener('keydown',e=>{const m={h:'H',s:'S',d:'D',p:'P',r:'R'}[e.key.toLowerCase()];if(m&&phase==='play')act(m);else if(e.key==='Enter'&&phase==='bet'&&!e.target.closest('select'))deal()});
+window.claude?.hot?.snapshot?.(()=>({O,chips,stats}));
+const start=d=>{if(d&&d.O){O={...DEF,...d.O};chips=d.chips??chips;stats=d.stats||stats}newShoe();render()};
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
