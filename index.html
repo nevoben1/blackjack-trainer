@@ -29,6 +29,14 @@ h1{font-size:clamp(26px,5vw,38px);line-height:1.05;letter-spacing:-.02em;margin:
 .game{display:grid;gap:14px}
 @media(min-width:900px){.game{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);align-items:start}}
 .table{position:relative;background:radial-gradient(120% 90% at 50% 0%,#14774d 0%,var(--felt) 45%,var(--felt2) 100%);border-radius:22px 22px 140px 140px/22px 22px 60px 60px;border:6px solid #3b2414;box-shadow:inset 0 0 0 2px #6b4426,inset 0 0 40px rgba(0,0,0,.35);padding:16px 14px 26px;min-height:420px;display:flex;flex-direction:column;gap:10px}
+.tfb{align-self:center;width:min(94%,480px);border:2px solid;border-radius:14px;padding:7px 12px;background:rgba(0,0,0,.38);color:var(--ink);font:600 16px/1.3 Rubik,sans-serif;text-align:center;cursor:pointer;animation:pop .3s ease-out}
+.tfb.ok{border-color:var(--ok)}.tfb.no{border-color:var(--bad)}
+.tfb .k{color:var(--ok);font-weight:800}.tfb.no .k{color:var(--bad)}
+.tfb small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:3px;font:400 13px/1.4 Rubik,sans-serif;color:var(--mute)}
+.tfb.open small{display:block}
+.tfb.slot{visibility:hidden;animation:none}
+@keyframes pop{from{transform:scale(.9);opacity:0}}
+@media(prefers-reduced-motion:reduce){.tfb{animation:none}}
 .rule{text-align:center;color:var(--gold);font-size:13px;opacity:.9;border-block:1px solid rgba(242,193,78,.35);padding:4px 0;margin:2px 20px}
 .zone{display:flex;flex-direction:column;align-items:center;gap:6px}
 .lbl{font-size:14px;color:var(--mute)}
@@ -237,7 +245,7 @@ const U=u=>u===11?'A':String(u);
 const BUST={2:35,3:37,4:40,5:42,6:42,7:26,8:24,9:23,10:21,11:17};
 const NAME={H:'קח קלף',S:'עמוד',D:'הכפל',P:'פצל',R:'וותר',I:'ביטוח',N:'בלי ביטוח'};
 const DEF={decks:6,h17:false,enhc:true,das:true,surr:true,d911:false,mode:'coach',rv:2,drill:false};
-let O={...DEF},chips=1000,bet=25,stats={dec:0,good:0,rounds:0},mist=[],hist=[],roundDec=[],onlyBad=false,clr=0;
+let fbOpen=false,O={...DEF},chips=1000,bet=25,stats={dec:0,good:0,rounds:0},mist=[],hist=[],roundDec=[],onlyBad=false,clr=0;
 let shoe=[],shoeN=0,phase='bet',hands=[],cur=0,dealer=[],hide=true,ins=0,fb=null,msg='בחרו הימור ולחצו "חלק".',fresh=new Set();
 try{const sv=JSON.parse(localStorage.getItem('bj')||'null');if(sv){O={...DEF,...sv.O};chips=sv.chips??1000;stats=sv.stats||stats;hist=sv.hist||[];if(!sv.O||!sv.O.rv){O.h17=false;O.surr=true;O.rv=2}}}catch(e){}
 function save(){try{localStorage.setItem('bj',JSON.stringify({O,chips,stats,hist}))}catch(e){}}
@@ -341,7 +349,7 @@ function wrongWhy(a,h,u){const {t,soft}=tot(h.cards),s=(soft?t+' רך':t)+' מו
   if(a==='R')return 'ויתור כדאי רק בידיים הכי גרועות (15 או 16 מול 10 או אס).';
   return ''}
 function grade(chosen,best,text,sit){stats.dec++;const ok=chosen===best;if(ok)stats.good++;else{mist.unshift(sit+': '+NAME[chosen]+' במקום '+NAME[best]);mist=mist.slice(0,5)}
-  fb={ok,chosen,best,text};roundDec.push({s:sit,c:chosen,b:best,ok,t:text})}
+  fb={ok,chosen,best,text};fbOpen=false;roundDec.push({s:sit,c:chosen,b:best,ok,t:text})}
 function sitOf(h){const {t,soft}=tot(h.cards);const cs=h.cards;const pair=cs.length===2&&val(cs[0].r)===val(cs[1].r);
   return (pair?cs[0].r+','+cs[1].r:(soft?t+' רך':t))+' מול '+U(upv())}
 
@@ -432,6 +440,7 @@ function render(){
   $('#felt').innerHTML=
     '<div class="zone"><div class="lbl">דילר '+(dealer.length?'<b>'+(hide?U(upv()):dt)+'</b>':'')+'</div><div class="cards">'+dc+'</div></div>'+
     '<div class="rule">'+(O.h17?'הדילר מושך על 17 רך':'הדילר עומד על כל 17')+' · בלאק ג\'ק משלם 3:2 · '+O.decks+' חבילות</div>'+
+    (fb?'<button class="tfb '+(fb.ok?'ok':'no')+(fbOpen?' open':'')+'" data-fbo aria-expanded="'+fbOpen+'"><span class="k">'+(fb.ok?'✓ נכון':'✗ טעות')+'</span> · '+(fb.ok?NAME[fb.chosen]:'בחרתם '+NAME[fb.chosen]+', נכון: '+NAME[fb.best])+'<small>'+fb.text+'</small></button>':'<div class="tfb slot" aria-hidden="true">&nbsp;<small>&nbsp;</small></div>')+
     '<div class="hands">'+(hands.length?hands.map((h,i)=>{const {t,soft}=tot(h.cards);
       return '<div class="hand'+(phase==='play'&&i===cur&&hands.length>1?' on':'')+'"><div class="cards">'+h.cards.map(c=>cardHTML(c)).join('')+'</div>'+
       '<div class="lbl"><b>'+(soft&&t<21?t-10+'/'+t:t)+'</b></div><div class="chipbet"><span class="chip"></span>'+h.bet+(h.res?' <span class="tag '+h.res[1]+'">'+h.res[0]+'</span>':'')+'</div></div>'}).join('')
@@ -450,7 +459,7 @@ function render(){
 }
 function renderCoach(acc){
   let H='<div class="mode"><button data-drill aria-pressed="'+!!O.drill+'">\u05ea\u05e8\u05d2\u05d5\u05dc \u05d9\u05d3\u05d9\u05d9\u05dd \u05e7\u05e9\u05d5\u05ea: '+(O.drill?'\u05e4\u05e2\u05d9\u05dc':'\u05db\u05d1\u05d5\u05d9')+'</button></div>'+(O.drill?'<p class="small" style="margin:0">\u05de\u05d7\u05dc\u05e7 \u05e8\u05e7 \u05d9\u05d3\u05d9\u05d9\u05dd \u05e9\u05d3\u05d5\u05e8\u05e9\u05d5\u05ea \u05d4\u05d7\u05dc\u05d8\u05d4: 9 \u05e2\u05d3 16, \u05d9\u05d3\u05d9\u05d9\u05dd \u05e8\u05db\u05d5\u05ea \u05d5\u05d6\u05d5\u05d2\u05d5\u05ea. \u05d9\u05d3\u05d9\u05d9\u05dd \u05e9\u05d8\u05e2\u05d9\u05ea\u05dd \u05d1\u05d4\u05df \u05d7\u05d5\u05d6\u05e8\u05d5\u05ea \u05d9\u05d5\u05ea\u05e8.</p>':'')+'<div class="mode"><button data-m="coach" aria-pressed="'+(O.mode==='coach')+'">מאמן: מראה מה לעשות</button><button data-m="test" aria-pressed="'+(O.mode==='test')+'">מבחן: בודק אחרי</button></div>';
-  if(fb)H+='<div class="fb '+(fb.ok?'ok':'no')+'"><b>'+(fb.ok?'✓ נכון: '+NAME[fb.chosen]:'✗ הטבלה אומרת: '+NAME[fb.best])+'</b><br>'+fb.text+'</div>';
+  if(false)H+='<div class="fb '+(fb.ok?'ok':'no')+'"><b>'+(fb.ok?'✓ נכון: '+NAME[fb.chosen]:'✗ הטבלה אומרת: '+NAME[fb.best])+'</b><br>'+fb.text+'</div>';
   if(phase==='play'){const h=hands[cur],u=upv(),ctx=ctxOf(h),best=resolve(h.cards,u,ctx,opts()),{t,soft}=tot(h.cards);
     H+='<h2>'+(hands.length>1?'יד '+(cur+1)+': ':'')+sitOf(h)+'</h2>';
     if(O.mode==='coach')H+='<div class="recbig">'+NAME[best]+'</div><p class="why">'+why(h,best,u)+'</p>';
@@ -505,6 +514,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)r
   if(t.dataset.i)return insurance(t.dataset.i==='1');
   if(t.dataset.b){bet=+t.dataset.b;return render()}
   if('deal' in t.dataset)return deal();
+  if('fbo' in t.dataset){fbOpen=!fbOpen;return render()}
   if('preset' in t.dataset){O={...O,h17:false,surr:true,das:true,d911:false};save();renderSettings();renderChart();if(phase==='bet')render();return}
   if('drill' in t.dataset){O.drill=!O.drill;save();return render()}
   if(t.dataset.m){O.mode=t.dataset.m;save();render()}});
