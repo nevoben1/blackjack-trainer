@@ -244,7 +244,7 @@ const val=r=>r==='A'?11:(['10','J','Q','K'].includes(r)?10:+r);
 const U=u=>u===11?'A':String(u);
 const BUST={2:35,3:37,4:40,5:42,6:42,7:26,8:24,9:23,10:21,11:17};
 const NAME={H:'קח קלף',S:'עמוד',D:'הכפל',P:'פצל',R:'וותר',I:'ביטוח',N:'בלי ביטוח'};
-const DEF={decks:6,h17:false,enhc:true,das:true,surr:true,d911:false,mode:'coach',rv:2,drill:false};
+const DEF={decks:6,h17:false,enhc:true,das:true,surr:true,d911:false,mode:'coach',rv:2,drill:false,showfb:true};
 let fbOpen=false,O={...DEF},chips=1000,bet=25,stats={dec:0,good:0,rounds:0},mist=[],hist=[],roundDec=[],onlyBad=false,clr=0;
 let shoe=[],shoeN=0,phase='bet',hands=[],cur=0,dealer=[],hide=true,ins=0,fb=null,msg='בחרו הימור ולחצו "חלק".',fresh=new Set();
 try{const sv=JSON.parse(localStorage.getItem('bj')||'null');if(sv){O={...DEF,...sv.O};chips=sv.chips??1000;stats=sv.stats||stats;hist=sv.hist||[];if(!sv.O||!sv.O.rv){O.h17=false;O.surr=true;O.rv=2}}}catch(e){}
@@ -426,8 +426,8 @@ function finish(){
   const cstr=cs=>cs.map(c=>c.r+c.s).join(' ');
   hist.unshift({n:stats.rounds,at:new Date().toLocaleString('he-IL',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'}),d:cstr(dealer),dt:dbj?'בלאק ג\'ק':d>21?d+' נשרף':String(d),h:hands.map(h=>({c:cstr(h.cards),t:tot(h.cards).t,bet:h.bet,r:h.res[0],w:h.res[1]})),dec:roundDec,net});
   hist=hist.slice(0,300);
-  if(net>0&&roundDec.some(x=>!x.ok))msg+=' זכיתם הפעם, אבל לא כל ההחלטות היו נכונות. ניצחון בודד לא אומר שההחלטה הייתה נכונה.';else
-  if(net>0&&fb&&!fb.ok)msg+=' זכיתם הפעם, אבל המהלך שבחרתם מפסיד יותר בטווח הארוך. ניצחון בודד לא אומר שההחלטה הייתה נכונה.';
+  if(net>0&&O.showfb!==false&&roundDec.some(x=>!x.ok))msg+=' זכיתם הפעם, אבל לא כל ההחלטות היו נכונות. ניצחון בודד לא אומר שההחלטה הייתה נכונה.';else
+  if(net>0&&O.showfb!==false&&fb&&!fb.ok)msg+=' זכיתם הפעם, אבל המהלך שבחרתם מפסיד יותר בטווח הארוך. ניצחון בודד לא אומר שההחלטה הייתה נכונה.';
   if(chips<5){chips=1000;msg+=' נגמרו הצ\'יפים, קיבלתם 1000 חדשים.'}
   save();render();
 }
@@ -440,7 +440,7 @@ function render(){
   $('#felt').innerHTML=
     '<div class="zone"><div class="lbl">דילר '+(dealer.length?'<b>'+(hide?U(upv()):dt)+'</b>':'')+'</div><div class="cards">'+dc+'</div></div>'+
     '<div class="rule">'+(O.h17?'הדילר מושך על 17 רך':'הדילר עומד על כל 17')+' · בלאק ג\'ק משלם 3:2 · '+O.decks+' חבילות</div>'+
-    (fb?'<button class="tfb '+(fb.ok?'ok':'no')+(fbOpen?' open':'')+'" data-fbo aria-expanded="'+fbOpen+'"><span class="k">'+(fb.ok?'✓ נכון':'✗ טעות')+'</span> · '+(fb.ok?NAME[fb.chosen]:'בחרתם '+NAME[fb.chosen]+', נכון: '+NAME[fb.best])+'<small>'+fb.text+'</small></button>':'<div class="tfb slot" aria-hidden="true">&nbsp;<small>&nbsp;</small></div>')+
+    (O.showfb===false?'':fb?'<button class="tfb '+(fb.ok?'ok':'no')+(fbOpen?' open':'')+'" data-fbo aria-expanded="'+fbOpen+'"><span class="k">'+(fb.ok?'✓ נכון':'✗ טעות')+'</span> · '+(fb.ok?NAME[fb.chosen]:'בחרתם '+NAME[fb.chosen]+', נכון: '+NAME[fb.best])+'<small>'+fb.text+'</small></button>':'<div class="tfb slot" aria-hidden="true">&nbsp;<small>&nbsp;</small></div>')+
     '<div class="hands">'+(hands.length?hands.map((h,i)=>{const {t,soft}=tot(h.cards);
       return '<div class="hand'+(phase==='play'&&i===cur&&hands.length>1?' on':'')+'"><div class="cards">'+h.cards.map(c=>cardHTML(c)).join('')+'</div>'+
       '<div class="lbl"><b>'+(soft&&t<21?t-10+'/'+t:t)+'</b></div><div class="chipbet"><span class="chip"></span>'+h.bet+(h.res?' <span class="tag '+h.res[1]+'">'+h.res[0]+'</span>':'')+'</div></div>'}).join('')
@@ -467,7 +467,7 @@ function renderCoach(acc){
     H+='<div class="nums"><div class="num"><b>'+BUST[u]+'%</b><span>הדילר עם '+U(u)+' נשרף (בערך)</span></div><div class="num"><b>'+(soft?'0':bustIfHit(h.cards))+'%</b><span>שתישרפו אם תיקחו קלף</span></div></div>';}
   else if(phase==='ins')H+='<h2>לדילר יש אס</h2>'+(O.mode==='coach'?'<div class="recbig">בלי ביטוח</div>':'')+'<p class="why">הדילר יציע "Insurance". זה הימור צד על כך שיש לו 10 מתחת.</p>';
   else{H+='<h2>'+(msg||'מוכנים לסיבוב הבא')+'</h2>';
-    if(mist.length)H+='<div><b>טעויות אחרונות</b><ul style="margin:4px 0 0;padding-inline-start:20px">'+mist.map(m=>'<li>'+m+'</li>').join('')+'</ul></div>';
+    if(mist.length&&O.showfb!==false)H+='<div><b>טעויות אחרונות</b><ul style="margin:4px 0 0;padding-inline-start:20px">'+mist.map(m=>'<li>'+m+'</li>').join('')+'</ul></div>';
     H+='<p class="small">טיפ: '+TIPS[stats.rounds%TIPS.length]+'</p>';}
   $('#coach').innerHTML=H;
 }
@@ -503,7 +503,7 @@ function renderChart(){
   $('#diff').innerHTML=d.join('')||'<li>עם ההגדרות הנוכחיות אין הבדל.</li>';
 }
 const SET=[['decks','מספר חבילות',[[2,'2'],[4,'4'],[6,'6'],[8,'8']]],['h17','דילר על 17 רך',[[false,'עומד (S17)'],[true,'מושך (H17)']]],['enhc','הקלף השני של הדילר',[[true,'אחרי כל השחקנים (אירופאי)'],[false,'מיד, ובודק בלאק ג\'ק']]],
- ['das','הכפלה אחרי פיצול',[[true,'מותר'],[false,'אסור']]],['d911','על מה מותר להכפיל',[[false,'כל 2 קלפים'],[true,'רק 9, 10, 11']]],['surr','ויתור (Surrender)',[[false,'אין'],[true,'יש']]]];
+ ['das','הכפלה אחרי פיצול',[[true,'מותר'],[false,'אסור']]],['d911','על מה מותר להכפיל',[[false,'כל 2 קלפים'],[true,'רק 9, 10, 11']]],['surr','ויתור (Surrender)',[[false,'אין'],[true,'יש']]],['showfb','משוב אחרי כל החלטה',[[true,'להציג על השולחן'],[false,'להסתיר (רק בהיסטוריה)']]]];
 function renderSettings(){$('#settings').innerHTML=SET.map(([k,l,ops])=>'<label>'+l+'<select id="s-'+k+'" data-k="'+k+'">'+ops.map(([v,t])=>'<option value="'+v+'"'+(O[k]===v?' selected':'')+'>'+t+'</option>').join('')+'</select></label>').join('')}
 
 document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
